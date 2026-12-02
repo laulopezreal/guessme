@@ -7,6 +7,10 @@
     <title>Who Am I? · Daily historic-figure puzzle</title>
     <link rel="canonical" href="https://guessme.world/" />
 
+    <!-- The text font, fetched alongside the script so it is ready for the first render.
+         Arriving after it, it re-flowed the page (a layout shift). Keep in step with @font-face in src/App.css. -->
+    <link rel="preload" href="/BST-spyre-book.woff2" as="font" type="font/woff2" crossorigin />
+
     <!-- Site icons. favicon.ico and apple-touch-icon.png are rendered from favicon.svg; see "Link previews" in README.md.
          sizes="32x32" on the ICO lets Chrome fetch just the SVG; with sizes="any" or no sizes it downloads both. -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />

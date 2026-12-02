@@ -7,14 +7,23 @@ import { getDailyResult, loadDailyStats, recordDailyResult, saveDailyStats, setD
 import { clearDailyProgress, loadDailyProgress, saveDailyProgress } from '../services/dailyProgress';
 import { track } from '../services/analytics';
 import type { Message, HistoricFigure, Clue, DailyRecord, ShareMethod } from '../types';
-import { gameReducer, initialState } from '../reducers/gameReducer';
+import { gameReducer, initialState, type GameState } from '../reducers/gameReducer';
 
 const MISS_THRESHOLD = 2;
 const QUESTION_LIMIT = 15;
 const ADAPTIVE_HINT_NOTICE = 'An adaptive hint was provided after repeated misses. Future points will factor this in.';
 
+// The game and its first clue, ready for the first render. Started in an effect,
+// the page first painted "Loading..." and the game then took over that element,
+// which moved the whole page: a layout shift that cost the Lighthouse score.
+function startGame(state: GameState): GameState {
+    const started = gameReducer(state, { type: 'INIT_GAME', payload: { figures: shuffleArray(getEnabledFigures()) } });
+    const firstClue = started.shuffledFigures[0]?.clues?.[0];
+    return firstClue ? gameReducer(started, { type: 'REVEAL_CLUE', payload: { clue: firstClue } }) : started;
+}
+
 export function useGame() {
-    const [state, dispatch] = useReducer(gameReducer, initialState);
+    const [state, dispatch] = useReducer(gameReducer, initialState, startGame);
 
     const {
         shuffledFigures,
@@ -53,7 +62,10 @@ export function useGame() {
     // The daily puzzle always runs under Classic rules; the AI preference waits for practice.
     const llmMode = preferredLlmMode && !isDaily;
     const mode: GameMode = llmMode ? 'ai' : 'classic';
-    const aiAvailable = aiStatus !== 'unavailable';
+    // AI controls appear only once the server confirms it can serve AI Mode. Shown
+    // while the answer was pending, they vanished from the live site (no AI there)
+    // a moment after the first paint and the header and welcome dialog moved.
+    const aiAvailable = aiStatus === 'available';
 
     // Daily puzzle stats live in localStorage. Today's key moves on when a new puzzle is opened.
     const [dailyStats, setDailyStats] = useState(loadDailyStats);
@@ -141,18 +153,6 @@ export function useGame() {
             dispatch({ type: 'SET_IS_TYPING', payload: false });
         }
     }, [llmMode, reportAiFailure]);
-
-    // Initialize game
-    const initializeGame = useCallback(() => {
-        const enabledFigures = getEnabledFigures();
-        const shuffled = shuffleArray(enabledFigures);
-        dispatch({ type: 'INIT_GAME', payload: { figures: shuffled } });
-    }, []);
-
-    // Initialize on mount
-    useEffect(() => {
-        initializeGame();
-    }, [initializeGame]);
 
     // Initialize conversation when figure changes in LLM mode
     useEffect(() => {
